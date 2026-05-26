@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>বেনাইবাজার ঠিকানা মানচিত্র — BNB Address Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root {
+  --primary:       #1D9E75;
+  --primary-dark:  #15785a;
+  --primary-light: #e8f7f2;
+  --sidebar-w:     310px;
+  --bg:            #ffffff;
+  --surface:       #f8fafb;
+  --border:        #e2e8f0;
+  --text:          #1a202c;
+  --muted:         #64748b;
+  --shadow:        0 2px 8px rgba(0,0,0,.08);
+  --r:             10px;
+  --rs:            6px;
+  --tin:      #1D9E75;
+  --brick:    #3b82f6;
+  --bamboo:   #f59e0b;
+  --concrete: #8b5cf6;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Hind Siliguri',sans-serif;background:var(--bg);color:var(--text);
+  height:100vh;overflow:hidden;display:flex}
+
+/* ── SIDEBAR ── */
+#sidebar{
+  width:var(--sidebar-w);height:100vh;display:flex;flex-direction:column;
+  background:var(--bg);border-right:1px solid var(--border);
+  z-index:1000;flex-shrink:0;transition:margin-left .3s ease;
+}
+/* collapsed (desktop): slide sidebar off-screen, map fills the space */
+body.sb-hidden #sidebar{ margin-left:calc(-1 * var(--sidebar-w)); }
+.s-head{
+  padding:13px 16px 10px;border-bottom:1px solid var(--border);
+  background:var(--primary);color:#fff;position:relative;
+}
+#sb-close{
+  position:absolute;top:10px;right:10px;width:26px;height:26px;
+  border:none;border-radius:6px;cursor:pointer;
+  background:rgba(255,255,255,.18);color:#fff;font-size:14px;line-height:1;
+}
+#sb-close:hover{background:rgba(255,255,255,.32)}
+.s-head h1{font-size:15px;font-weight:700;letter-spacing:.2px}
+.s-head p{font-size:11px;opacity:.82;margin-top:2px}
+
+/* tabs */
+.tab-bar{display:flex;border-bottom:2px solid var(--border);background:var(--bg)}
+.tab-btn{
+  flex:1;padding:10px 3px;border:none;background:none;cursor:pointer;
+  font-family:'Hind Siliguri',sans-serif;font-size:12px;font-weight:500;
+  color:var(--muted);transition:color .2s;position:relative;
+}
+.tab-btn.on{color:var(--primary);font-weight:700}
+.tab-btn.on::after{
+  content:'';position:absolute;bottom:-2px;left:0;right:0;
+  height:2px;background:var(--primary);
+}
+.tab-panel{display:none;flex:1;overflow-y:auto;flex-direction:column}
+.tab-panel.on{display:flex}
+
+/* ── homes tab ── */
+.h-search{padding:10px 12px;border-bottom:1px solid var(--border)}
+.s-in{
+  width:100%;padding:8px 12px;border:1.5px solid var(--border);
+  border-radius:var(--rs);font-family:'Hind Siliguri',sans-serif;
+  font-size:13px;outline:none;transition:border .2s;
+}
+.s-in:focus{border-color:var(--primary)}
+.stats-row{display:flex;border-bottom:1px solid var(--border)}
+.stat{flex:1;padding:9px 4px;text-align:center;border-right:1px solid var(--border)}
+.stat:last-child{border-right:none}
+.stat-n{font-size:20px;font-weight:700;color:var(--primary);font-family:'JetBrains Mono',monospace}
+.stat-l{font-size:10px;color:var(--muted);margin-top:1px}
+.h-list{flex:1;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:6px}
+.h-card{
+  background:var(--surface);border:1.5px solid var(--border);
+  border-radius:var(--rs);padding:10px 12px;cursor:pointer;
+  transition:all .2s;border-left-width:4px;
+}
+.h-card:hover{background:var(--primary-light);transform:translateX(2px)}
+.h-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.h-code{
+  font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;
+  color:var(--primary);background:var(--primary-light);padding:2px 6px;border-radius:4px;
+}
+.h-badge{font-size:10px;padding:2px 6px;border-radius:4px;font-weight:600}
+.h-name{font-size:13px;font-weight:600;margin-bottom:3px}
+.h-meta{font-size:11px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+
+/* ── register tab ── */
+.r-form{padding:12px;display:flex;flex-direction:column;gap:10px;flex:1;overflow-y:auto}
+.f-grp{display:flex;flex-direction:column;gap:4px}
+.f-lbl{font-size:12px;font-weight:600;color:var(--text)}
+.f-lbl span{color:#ef4444}
+.f-in,.f-sel,.f-ta{
+  padding:8px 10px;border:1.5px solid var(--border);border-radius:var(--rs);
+  font-family:'Hind Siliguri',sans-serif;font-size:13px;outline:none;
+  background:var(--bg);transition:border .2s;
+}
+.f-in:focus,.f-sel:focus,.f-ta:focus{border-color:var(--primary)}
+.f-ta{resize:vertical;min-height:60px}
+.gps-box{
+  background:var(--surface);border:1.5px solid var(--border);
+  border-radius:var(--rs);padding:10px;
+}
+.gps-ttl{font-size:12px;font-weight:700;margin-bottom:8px}
+.gps-methods{display:flex;flex-direction:column;gap:6px}
+.gps-btn{
+  padding:8px 12px;border-radius:var(--rs);border:1.5px solid var(--primary);
+  background:#fff;color:var(--primary);font-family:'Hind Siliguri',sans-serif;
+  font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;text-align:left;
+}
+.gps-btn:hover,.gps-btn.picking{background:var(--primary);color:#fff}
+.mc-row{display:flex;gap:6px;align-items:flex-end}
+.mc-row .f-in{flex:1;padding:6px 8px;font-size:12px}
+.btn-set{
+  padding:6px 12px;background:var(--primary);color:#fff;border:none;
+  border-radius:var(--rs);font-family:'Hind Siliguri',sans-serif;
+  font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;
+}
+.coords-disp{
+  margin-top:6px;padding:6px 10px;background:#fff7ed;border:1px solid #f97316;
+  border-radius:var(--rs);font-size:11px;font-family:'JetBrains Mono',monospace;
+  display:none;
+}
+.coords-disp.vis{display:block}
+.btn-sub{
+  padding:12px;background:var(--primary);color:#fff;border:none;
+  border-radius:var(--rs);font-family:'Hind Siliguri',sans-serif;
+  font-size:14px;font-weight:700;cursor:pointer;transition:background .2s;margin-top:4px;
+}
+.btn-sub:hover{background:var(--primary-dark)}
+.btn-clr{
+  padding:8px;background:none;color:var(--muted);border:1.5px solid var(--border);
+  border-radius:var(--rs);font-family:'Hind Siliguri',sans-serif;font-size:13px;cursor:pointer;
+}
+
+/* ── alerts tab ── */
+.a-panel{padding:12px;display:flex;flex-direction:column;gap:10px;flex:1;overflow-y:auto}
+.a-card{
+  background:var(--surface);border:1.5px solid var(--border);
+  border-radius:var(--rs);padding:10px 12px;
+}
+.a-badge{display:inline-block;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;margin-bottom:6px}
+.ab-flood{background:#dbeafe;color:#1d4ed8}
+.ab-road{background:#fee2e2;color:#b91c1c}
+.ab-bridge{background:#fee2e2;color:#b91c1c}
+.ab-new{background:#dcfce7;color:#15803d}
+.ab-other{background:#f3f4f6;color:#374151}
+.a-desc{font-size:12px;color:var(--text);margin-bottom:4px}
+.a-time{font-size:10px;color:var(--muted)}
+.rep-form{
+  background:var(--surface);border:1.5px solid var(--border);
+  border-radius:var(--rs);padding:12px;display:flex;flex-direction:column;gap:8px;
+}
+.rep-ttl{font-size:13px;font-weight:700}
+
+/* ── MAP ── */
+#map-wrap{flex:1;position:relative;height:100vh}
+#map{width:100%;height:100%}
+
+/* place search */
+#psearch-wrap{
+  position:absolute;top:12px;left:50%;transform:translateX(-50%);
+  z-index:500;width:min(360px,90%);
+}
+#psearch{
+  width:100%;padding:10px 16px;border:none;border-radius:24px;
+  font-family:'Hind Siliguri',sans-serif;font-size:13px;outline:none;
+  box-shadow:0 2px 12px rgba(0,0,0,.18);background:#fff;
+}
+#presults{
+  position:absolute;top:calc(100% + 4px);left:0;right:0;background:#fff;
+  border-radius:var(--rs);box-shadow:0 4px 16px rgba(0,0,0,.15);overflow:hidden;display:none;
+}
+.pr-item{
+  padding:10px 16px;cursor:pointer;font-size:13px;
+  border-bottom:1px solid var(--border);transition:background .15s;
+}
+.pr-item:last-child{border-bottom:none}
+.pr-item:hover{background:var(--primary-light)}
+
+/* floating reopen toggle — shown on mobile, or on desktop when collapsed */
+body.sb-hidden #m-toggle{display:block}
+/* keep zoom buttons clear of the ☰ toggle when it is visible */
+body.sb-hidden .leaflet-top.leaflet-left{margin-top:46px}
+@media(max-width:640px){.leaflet-top.leaflet-left{margin-top:46px}}
+#m-toggle{
+  display:none;position:absolute;top:12px;left:12px;z-index:600;
+  padding:8px 12px;background:var(--primary);color:#fff;border:none;
+  border-radius:var(--rs);font-size:18px;cursor:pointer;box-shadow:var(--shadow);
+}
+
+/* ── TOASTS ── */
+#toasts{
+  position:fixed;bottom:24px;right:24px;z-index:9999;
+  display:flex;flex-direction:column;gap:8px;pointer-events:none;
+}
+.toast{
+  padding:10px 16px;border-radius:var(--rs);font-size:13px;
+  font-family:'Hind Siliguri',sans-serif;font-weight:500;
+  box-shadow:0 4px 12px rgba(0,0,0,.15);animation:ti .3s ease;
+  max-width:280px;
+}
+.t-ok{background:#1D9E75;color:#fff}
+.t-err{background:#ef4444;color:#fff}
+.t-inf{background:#3b82f6;color:#fff}
+@keyframes ti{from{transform:translateX(120%);opacity:0}to{transform:none;opacity:1}}
+
+/* popup */
+.pc{font-family:'Hind Siliguri',sans-serif;font-size:13px;min-width:200px}
+.pc-code{font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700;color:var(--primary);margin-bottom:4px}
+.pc-name{font-size:15px;font-weight:700;margin-bottom:8px}
+.pc-row{font-size:12px;color:#555;margin-bottom:3px}
+.pc-acts{display:flex;gap:6px;margin-top:10px}
+.pc-btn{
+  flex:1;padding:7px 8px;border-radius:6px;border:none;
+  font-family:'Hind Siliguri',sans-serif;font-size:12px;font-weight:600;
+  cursor:pointer;text-align:center;text-decoration:none;display:inline-block;
+}
+.pc-call{background:var(--primary);color:#fff}
+.pc-nav{background:#4285f4;color:#fff}
+
+/* crosshair */
+body.xhair #map{cursor:crosshair!important}
+
+/* responsive */
+@media(max-width:640px){
+  #sidebar{
+    position:fixed;top:0;left:0;bottom:0;
+    transform:translateX(-100%);transition:transform .3s;
+    z-index:900;box-shadow:4px 0 20px rgba(0,0,0,.2);
+  }
+  #sidebar.open{transform:translateX(0)}
+  #m-toggle{display:block}
+  #psearch-wrap{left:60px;transform:none;width:calc(100% - 76px)}
+}
+
+/* scrollbars */
+.h-list::-webkit-scrollbar,.r-form::-webkit-scrollbar,
+.a-panel::-webkit-scrollbar,.tab-panel::-webkit-scrollbar{width:4px}
+.h-list::-webkit-scrollbar-thumb,.r-form::-webkit-scrollbar-thumb,
+.a-panel::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ SIDEBAR ═══════════════ -->
+<div id="sidebar">
+  <div class="s-head">
+    <button id="sb-close" onclick="collapseSB()" title="সাইডবার বন্ধ করুন">✕</button>
+    <h1>🏠 বেনাইবাজার ঠিকানা মানচিত্র</h1>
+    <p>Benaibazar Address Map · Sylhet</p>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab-btn on"  id="tbtn-homes"    onclick="swTab('homes')">🏠 বাড়ি</button>
+    <button class="tab-btn"     id="tbtn-register" onclick="swTab('register')">➕ নিবন্ধন</button>
+    <button class="tab-btn"     id="tbtn-alerts"   onclick="swTab('alerts')">⚠️ আপডেট</button>
+  </div>
+
+  <!-- ── Tab 1 : Homes ── -->
+  <div id="tab-homes" class="tab-panel on">
+    <div class="h-search">
+      <input class="s-in" id="hsearch" type="text"
+             placeholder="কোড, নাম, ফোন বা ল্যান্ডমার্ক দিয়ে খুঁজুন…"
+             oninput="filterH(this.value)">
+    </div>
+    <div class="stats-row">
+      <div class="stat"><div class="stat-n" id="s-total">0</div><div class="stat-l">নিবন্ধিত</div></div>
+      <div class="stat"><div class="stat-n" id="s-wards">0</div><div class="stat-l">ওয়ার্ড</div></div>
+      <div class="stat"><div class="stat-n" id="s-del">142</div><div class="stat-l">ডেলিভারি</div></div>
+    </div>
+    <div class="h-list" id="h-list"></div>
+  </div>
+
+  <!-- ── Tab 2 : Register ── -->
+  <div id="tab-register" class="tab-panel">
+    <div class="r-form" id="r-form">
+
+      <div class="f-grp">
+        <label class="f-lbl">মালিকের নাম <span>*</span></label>
+        <input class="f-in" id="f-name" type="text" placeholder="যেমন: মোঃ রফিকুল ইসলাম">
+      </div>
+
+      <div class="f-grp">
+        <label class="f-lbl">মোবাইল নম্বর <span>*</span></label>
+        <input class="f-in" id="f-phone" type="tel" placeholder="০১XXXXXXXXX">
+      </div>
+
+      <div class="f-grp">
+        <label class="f-lbl">নিকটতম ল্যান্ডমার্ক <span>*</span></label>
+        <select class="f-sel" id="f-lm">
+          <option value="">-- নির্বাচন করুন --</option>
+          <option value="বেনাইবাজার কেন্দ্রীয় মসজিদ">🕌 বেনাইবাজার কেন্দ্রীয় মসজিদ</option>
+          <option value="বেনাইবাজার বাজার">🏪 বেনাইবাজার বাজার</option>
+          <option value="বেনাইবাজার উচ্চ বিদ্যালয়">🏫 বেনাইবাজার উচ্চ বিদ্যালয়</option>
+          <option value="কবিরাজ পাড়া টিউবওয়েল">💧 কবিরাজ পাড়া টিউবওয়েল</option>
+          <option value="ইউনিয়ন পরিষদ কার্যালয়">🏛️ ইউনিয়ন পরিষদ কার্যালয়</option>
+          <option value="দক্ষিণ পাড়া মসজিদ">🕌 দক্ষিণ পাড়া মসজিদ</option>
+          <option value="উত্তর পাড়া প্রাথমিক বিদ্যালয়">🏫 উত্তর পাড়া প্রাথমিক বিদ্যালয়</option>
+        </select>
+      </div>
+
+      <div class="f-grp">
+        <label class="f-lbl">ল্যান্ডমার্ক থেকে দিকনির্দেশনা <span>*</span></label>
+        <input class="f-in" id="f-dir" type="text" placeholder="যেমন: মসজিদ থেকে ৫০ মিটার পূর্বে">
+      </div>
+
+      <div class="f-grp">
+        <label class="f-lbl">বাড়ির বর্ণনা</label>
+        <textarea class="f-ta" id="f-desc" placeholder="যেমন: লাল রঙের টিনের বাড়ি, সামনে আম গাছ আছে"></textarea>
+      </div>
+
+      <div class="f-grp">
+        <label class="f-lbl">বাড়ির ধরন <span>*</span></label>
+        <select class="f-sel" id="f-type">
+          <option value="">-- নির্বাচন করুন --</option>
+          <option value="tin">টিন (সবুজ পিন)</option>
+          <option value="brick">ইট (নীল পিন)</option>
+          <option value="bamboo">বাঁশ (কমলা পিন)</option>
+          <option value="concrete">কংক্রিট (বেগুনি পিন)</option>
+        </select>
+      </div>
+
+      <div class="f-grp">
+        <label class="f-lbl">ওয়ার্ড নম্বর <span>*</span></label>
+        <select class="f-sel" id="f-ward">
+          <option value="">-- নির্বাচন করুন --</option>
+          <option>ওয়ার্ড ১</option><option>ওয়ার্ড ২</option><option>ওয়ার্ড ৩</option>
+          <option>ওয়ার্ড ৪</option><option>ওয়ার্ড ৫</option><option>ওয়ার্ড ৬</option>
+          <option>ওয়ার্ড ৭</option><option>ওয়ার্ড ৮</option><option>ওয়ার্ড ৯</option>
+        </select>
+      </div>
+
+      <!-- GPS -->
+      <div class="gps-box">
+        <div class="gps-ttl">📍 GPS অবস্থান নির্ধারণ <span style="color:#ef4444">*</span></div>
+        <div class="gps-methods">
+          <button class="gps-btn" id="btn-pick" onclick="startPick()">
+            🗺️ মানচিত্রে ক্লিক করে অবস্থান বেছে নিন
+          </button>
+          <button class="gps-btn" onclick="useGPS()">
+            📡 আমার GPS ব্যবহার করুন (ব্রাউজার)
+          </button>
+          <div style="font-size:11px;color:var(--muted);background:var(--primary-light);border-radius:var(--rs);padding:6px 8px">
+            💡 টিপস: মানচিত্রে যেকোনো জায়গায় <strong>২ সেকেন্ড চেপে ধরে রাখলে</strong> সেখানে পিন বসবে ও ঠিকানা এই ফর্মে চলে আসবে।
+          </div>
+          <div>
+            <div style="font-size:11px;color:var(--muted);margin-bottom:4px">
+              অথবা সরাসরি কোঅর্ডিনেট লিখুন:
+            </div>
+            <div class="mc-row">
+              <input class="f-in" id="f-lat" type="number" step="0.000001" placeholder="অক্ষাংশ (Lat)">
+              <input class="f-in" id="f-lng" type="number" step="0.000001" placeholder="দ্রাঘিমা (Lng)">
+              <button class="btn-set" onclick="setManual()">সেট</button>
+            </div>
+          </div>
+        </div>
+        <div class="coords-disp" id="coords-disp"></div>
+      </div>
+
+      <button class="btn-sub" onclick="submitReg()">✅ নিবন্ধন সম্পন্ন করুন</button>
+      <button class="btn-clr" onclick="clearForm()">ফর্ম মুছুন</button>
+    </div>
+  </div>
+
+  <!-- ── Tab 3 : Alerts ── -->
+  <div id="tab-alerts" class="tab-panel">
+    <div class="a-panel">
+      <div id="a-list"></div>
+      <div class="rep-form">
+        <div class="rep-ttl">নতুন সমস্যা রিপোর্ট করুন</div>
+        <select class="f-sel" id="r-type">
+          <option value="">-- ধরন নির্বাচন করুন --</option>
+          <option value="flood">বন্যা / জলাবদ্ধতা</option>
+          <option value="road">ভাঙা রাস্তা</option>
+          <option value="bridge">ভাঙা সেতু</option>
+          <option value="other">অন্যান্য</option>
+        </select>
+        <textarea class="f-ta" id="r-desc" placeholder="সমস্যার বিবরণ লিখুন…"></textarea>
+        <button class="btn-sub" style="padding:9px" onclick="submitReport()">রিপোর্ট পাঠান</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ MAP ═══════════════ -->
+<div id="map-wrap">
+  <button id="m-toggle" onclick="toggleSB()">☰</button>
+
+  <div id="psearch-wrap">
+    <input id="psearch" type="text" placeholder="🔍 গ্রাম, বাজার, BNB কোড খুঁজুন… (e.g. Benaibazar)">
+    <div id="presults"></div>
+  </div>
+
+  <div id="map"></div>
+</div>
+
+<div id="toasts"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// ══════════════════════════════════════════
+//  CONSTANTS & DATA
+// ══════════════════════════════════════════
+const COLORS = { tin:'#1D9E75', brick:'#3b82f6', bamboo:'#f59e0b', concrete:'#8b5cf6' };
+const TLABELS = { tin:'টিন', brick:'ইট', bamboo:'বাঁশ', concrete:'কংক্রিট' };
+
+const LANDMARKS = [
+  { name:'বেনাইবাজার কেন্দ্রীয় মসজিদ', e:'🕌', lat:24.8725, lng:91.3820 },
+  { name:'বেনাইবাজার বাজার',             e:'🏪', lat:24.8718, lng:91.3828 },
+  { name:'বেনাইবাজার উচ্চ বিদ্যালয়',    e:'🏫', lat:24.8730, lng:91.3815 },
+  { name:'কবিরাজ পাড়া টিউবওয়েল',       e:'💧', lat:24.8712, lng:91.3835 },
+  { name:'ইউনিয়ন পরিষদ কার্যালয়',       e:'🏛️', lat:24.8736, lng:91.3810 },
+];
+
+let houses = [
+  {
+    code:'BNB-0001', name:'মোঃ আবদুর রহমান', phone:'01712345678',
+    lm:'বেনাইবাজার কেন্দ্রীয় মসজিদ',
+    dir:'মসজিদ থেকে ১০০ মিটার পূর্বে, ডান দিকের গলিতে',
+    desc:'নীল রঙের টিনের চালা বাড়ি, সামনে ছোট পুকুর',
+    type:'tin', ward:'ওয়ার্ড ২', lat:24.87265, lng:91.38325,
+  },
+  {
+    code:'BNB-0002', name:'মিসেস সুফিয়া বেগম', phone:'01812345679',
+    lm:'বেনাইবাজার বাজার',
+    dir:'বাজার থেকে ৮০ মিটার উত্তরে',
+    desc:'দোতলা ইটের বাড়ি, গেটে লোহার রড',
+    type:'brick', ward:'ওয়ার্ড ৩', lat:24.87215, lng:91.38245,
+  },
+  {
+    code:'BNB-0003', name:'মোঃ সিরাজুল ইসলাম', phone:'01912345680',
+    lm:'বেনাইবাজার উচ্চ বিদ্যালয়',
+    dir:'স্কুলের পশ্চিম দিকে ৫০ মিটার',
+    desc:'বাঁশের বেড়ার ছোট ঘর, পাশে কলাবাগান',
+    type:'bamboo', ward:'ওয়ার্ড ১', lat:24.87285, lng:91.38175,
+  },
+  {
+    code:'BNB-0004', name:'আলহাজ্ব নুরুল হক', phone:'01612345681',
+    lm:'ইউনিয়ন পরিষদ কার্যালয়',
+    dir:'ইউপি অফিস থেকে দক্ষিণে ১২০ মিটার, বাঁ দিকে',
+    desc:'পাকা কংক্রিটের সাদা বাড়ি, ছাদে পানির ট্যাংক',
+    type:'concrete', ward:'ওয়ার্ড ৪', lat:24.87335, lng:91.38125,
+  },
+  {
+    code:'BNB-0005', name:'মোসা. রাহেলা খাতুন', phone:'01512345682',
+    lm:'কবিরাজ পাড়া টিউবওয়েল',
+    dir:'টিউবওয়েল থেকে ৬০ মিটার পশ্চিমে',
+    desc:'হলুদ টিনের বাড়ি, সামনে মরিচের গাছ',
+    type:'tin', ward:'ওয়ার্ড ৩', lat:24.87135, lng:91.38295,
+  },
+  {
+    code:'BNB-0006', name:'মোঃ জাহিদুল হাসান', phone:'01312345683',
+    lm:'বেনাইবাজার বাজার',
+    dir:'বাজার থেকে ১৫০ মিটার দক্ষিণ-পূর্বে',
+    desc:'লাল ইটের বাড়ি, সামনে বড় আম গাছ',
+    type:'brick', ward:'ওয়ার্ড ৫', lat:24.87195, lng:91.38405,
+  },
+];
+
+let alerts = [
+  { type:'flood',  badge:'বন্যা',
+    desc:'বেনাইবাজার বাজারের পূর্ব দিকের রাস্তায় পানি জমেছে।', time:'আজ সকাল ৯টা' },
+  { type:'road',   badge:'ভাঙা রাস্তা',
+    desc:'উত্তর পাড়া থেকে ইউপি অফিসের রাস্তায় বড় গর্ত।', time:'গতকাল' },
+  { type:'new',    badge:'নতুন নিবন্ধন',
+    desc:'এই সপ্তাহে ৩টি নতুন বাড়ি নিবন্ধিত হয়েছে (BNB-0004, 0005, 0006)।', time:'২ দিন আগে' },
+];
+
+// ══════════════════════════════════════════
+//  MAP INIT
+// ══════════════════════════════════════════
+const map = L.map('map',{ center:[24.8723,91.3821], zoom:16, zoomControl:true });
+
+// ── Base layers ──────────────────────────────────────────────
+// Standard OpenStreetMap street map
+const osmStd = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{
+  attribution:'© OpenStreetMap', maxZoom:19,
+});
+// Humanitarian OSM — more detail for villages, paths & buildings
+const osmHot = L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png',{
+  attribution:'© OpenStreetMap, HOT', maxZoom:20,
+});
+// Esri satellite imagery — see actual houses, ponds, trees, fields
+const esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{
+  attribution:'Imagery © Esri', maxZoom:21, maxNativeZoom:19,
+});
+// Transparent road/label overlay to sit on top of satellite
+const esriLabels = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',{
+  attribution:'', maxZoom:21, maxNativeZoom:19,
+});
+// "Satellite + labels" hybrid group (Esri)
+const satHybrid = L.layerGroup([esriSat, esriLabels]);
+
+// Google satellite — often sharper / more recent over Bangladesh
+const gSat = L.tileLayer('https://{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',{
+  subdomains:['mt0','mt1','mt2','mt3'], attribution:'Imagery © Google',
+  maxZoom:21, maxNativeZoom:21,
+});
+// Google hybrid — satellite WITH roads & place labels baked in
+const gHybrid = L.tileLayer('https://{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',{
+  subdomains:['mt0','mt1','mt2','mt3'], attribution:'Imagery © Google',
+  maxZoom:21, maxNativeZoom:21,
+});
+
+gHybrid.addTo(map);   // default = sharpest satellite + labels
+
+L.control.layers(
+  {
+    '🛰️ Google স্যাটেলাইট + লেবেল': gHybrid,
+    '🛰️ Google স্যাটেলাইট (খালি)':  gSat,
+    '🛰️ Esri স্যাটেলাইট':           satHybrid,
+    '🏘️ বিস্তারিত রাস্তা (HOT)':     osmHot,
+    '🗺️ সাধারণ রাস্তা (OSM)':        osmStd,
+  },
+  null,
+  { position:'topright', collapsed:true }
+).addTo(map);
+
+// ══════════════════════════════════════════
+//  LANDMARKS
+// ══════════════════════════════════════════
+function lmIcon(e){
+  return L.divIcon({
+    className:'',
+    html:`<div style="font-size:22px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.3))">${e}</div>`,
+    iconSize:[28,28],iconAnchor:[14,14],
+  });
+}
+LANDMARKS.forEach(lm=>{
+  L.marker([lm.lat,lm.lng],{icon:lmIcon(lm.e)})
+   .addTo(map)
+   .bindTooltip(lm.name,{permanent:false,direction:'top',offset:[0,-10]});
+});
+
+// ══════════════════════════════════════════
+//  HOUSE PINS
+// ══════════════════════════════════════════
+function pinIcon(color){
+  const s=`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="34" viewBox="0 0 24 34">
+    <path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 22 12 22S24 21 24 12C24 5.4 18.6 0 12 0z"
+          fill="${color}" stroke="#fff" stroke-width="1.5"/>
+    <circle cx="12" cy="12" r="5" fill="#fff" opacity=".85"/>
+  </svg>`;
+  return L.divIcon({className:'',html:s,iconSize:[24,34],iconAnchor:[12,34],popupAnchor:[0,-34]});
+}
+
+const mkrMap={};
+
+function popupHTML(h){
+  const t=TLABELS[h.type]||h.type;
+  return `<div class="pc">
+    <div class="pc-code">${h.code}</div>
+    <div class="pc-name">${h.name}</div>
+    <div class="pc-row">📍 ${h.lm}</div>
+    <div class="pc-row">🧭 ${h.dir}</div>
+    <div class="pc-row">🏠 ${t} &nbsp;·&nbsp; ${h.ward}</div>
+    ${h.desc?`<div class="pc-row" style="color:#888;font-style:italic">${h.desc}</div>`:''}
+    <div class="pc-row">📞 ${h.phone}</div>
+    <div class="pc-acts">
+      <button class="pc-btn pc-call" onclick="location.href='tel:${h.phone}'">📞 কল করুন</button>
+      <button class="pc-btn pc-nav" onclick="navTo(${h.lat},${h.lng})">🗺️ নেভিগেট</button>
+    </div>
+  </div>`;
+}
+
+function addPin(h){
+  const m=L.marker([h.lat,h.lng],{icon:pinIcon(COLORS[h.type]||'#888')})
+           .addTo(map).bindPopup(popupHTML(h),{maxWidth:265});
+  mkrMap[h.code]=m;
+  return m;
+}
+houses.forEach(addPin);
+
+// ══════════════════════════════════════════
+//  HOMES LIST
+// ══════════════════════════════════════════
+function renderList(data){
+  const el=document.getElementById('h-list');
+  if(!data.length){
+    el.innerHTML='<div style="text-align:center;padding:20px;color:var(--muted);font-size:13px">কোনো ফলাফল পাওয়া যায়নি</div>';
+    return;
+  }
+  el.innerHTML=data.map(h=>{
+    const c=COLORS[h.type]||'#888';
+    const tl=TLABELS[h.type]||h.type;
+    const shortLm=h.lm.length>22?h.lm.slice(0,22)+'…':h.lm;
+    const shortDir=h.dir.length>38?h.dir.slice(0,38)+'…':h.dir;
+    return `<div class="h-card" onclick="flyTo('${h.code}')" style="border-left-color:${c}">
+      <div class="h-top">
+        <span class="h-code">${h.code}</span>
+        <span class="h-badge" style="background:${c}22;color:${c}">${tl}</span>
+      </div>
+      <div class="h-name">${h.name}</div>
+      <div class="h-meta"><span>📍 ${shortLm}</span><span>🏘️ ${h.ward}</span></div>
+      <div class="h-meta" style="margin-top:2px"><span>🧭 ${shortDir}</span></div>
+    </div>`;
+  }).join('');
+}
+
+function updStats(){
+  document.getElementById('s-total').textContent=houses.length;
+  document.getElementById('s-wards').textContent=new Set(houses.map(h=>h.ward)).size;
+}
+
+function filterH(q){
+  const v=q.toLowerCase().trim();
+  renderList(v?houses.filter(h=>
+    h.code.toLowerCase().includes(v)||h.name.toLowerCase().includes(v)||
+    h.phone.includes(v)||h.lm.toLowerCase().includes(v)||h.ward.toLowerCase().includes(v)
+  ):houses);
+}
+
+function flyTo(code){
+  const h=houses.find(x=>x.code===code);
+  if(!h)return;
+  map.flyTo([h.lat,h.lng],18,{duration:1.2});
+  setTimeout(()=>mkrMap[code]?.openPopup(),1300);
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+// Open Google Maps walking directions — uses window.open from a real
+// click handler so mobile popup-blockers don't swallow it (the old
+// <a target="_blank"> inside a Leaflet popup was being blocked).
+function navTo(lat,lng){
+  const url=`https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=walking`;
+  window.open(url,'_blank','noopener');
+}
+
+renderList(houses);
+updStats();
+
+// ══════════════════════════════════════════
+//  REGISTRATION
+// ══════════════════════════════════════════
+let loc=null, picking=false, tmpCircle=null;
+
+function startPick(){
+  picking=true;
+  document.body.classList.add('xhair');
+  document.getElementById('btn-pick').classList.add('picking');
+  document.getElementById('sidebar').classList.remove('open');
+  toast('মানচিত্রে বাড়ির অবস্থানে ক্লিক করুন','inf');
+}
+
+map.on('click',e=>{
+  if(!picking)return;
+  picking=false;
+  document.body.classList.remove('xhair');
+  document.getElementById('btn-pick').classList.remove('picking');
+  setLoc(e.latlng.lat,e.latlng.lng);
+  document.getElementById('sidebar').classList.add('open');
+  swTab('register');
+});
+
+// ── Long-press (hold 2s) anywhere on the map to pin & start নিবন্ধন ──
+let holdTimer=null, holdLL=null;
+function cancelHold(){ if(holdTimer){clearTimeout(holdTimer);holdTimer=null;} }
+map.on('mousedown',e=>{
+  if(picking)return;                 // map-pick mode handles its own click
+  holdLL=e.latlng;
+  cancelHold();
+  holdTimer=setTimeout(()=>{
+    holdTimer=null;
+    longPressPin(holdLL);
+  },2000);
+});
+// any pan / zoom / release / leave cancels the hold
+['mouseup','movestart','zoomstart','dragstart','mouseout'].forEach(ev=>map.on(ev,cancelHold));
+// suppress the browser/Leaflet right-click & long-press context menu
+map.on('contextmenu',e=>{ if(e.originalEvent)e.originalEvent.preventDefault(); });
+
+function longPressPin(ll){
+  setLoc(ll.lat,ll.lng);                                  // drop orange pin + fill coords
+  document.getElementById('sidebar').classList.add('open');
+  swTab('register');
+  toast('📍 অবস্থান পিন হয়েছে — ঠিকানা আনা হচ্ছে…','inf');
+  reverseGeocode(ll.lat,ll.lng);
+}
+
+// Reverse-geocode the held point and pre-fill the description field
+function reverseGeocode(lat,lng){
+  const url=`https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&lat=${lat}&lon=${lng}`;
+  fetch(url,{headers:{'Accept-Language':'bn,en'}})
+    .then(r=>r.json())
+    .then(d=>{
+      if(d&&d.display_name){
+        const desc=document.getElementById('f-desc');
+        if(!desc.value.trim())desc.value=d.display_name;
+        toast('🏷️ ঠিকানা: '+d.display_name.split(',').slice(0,2).join(',').trim(),'ok');
+      }else{
+        toast('ঠিকানা পাওয়া যায়নি — কোঅর্ডিনেট সেট হয়েছে','ok');
+      }
+    })
+    .catch(()=>toast('ঠিকানা আনা যায়নি — কোঅর্ডিনেট সেট হয়েছে','ok'));
+}
+
+function useGPS(){
+  if(!navigator.geolocation){toast('এই ডিভাইসে GPS নেই','err');return;}
+  toast('GPS সংকেত খোঁজা হচ্ছে…','inf');
+  navigator.geolocation.getCurrentPosition(
+    p=>setLoc(p.coords.latitude,p.coords.longitude),
+    e=>toast('GPS পাওয়া যায়নি: '+e.message,'err'),
+    {enableHighAccuracy:true,timeout:10000}
+  );
+}
+
+function setManual(){
+  const la=parseFloat(document.getElementById('f-lat').value);
+  const ln=parseFloat(document.getElementById('f-lng').value);
+  if(isNaN(la)||isNaN(ln)){toast('সঠিক কোঅর্ডিনেট দিন','err');return;}
+  setLoc(la,ln);
+}
+
+function setLoc(lat,lng){
+  loc={lat,lng};
+  const d=document.getElementById('coords-disp');
+  d.textContent=`📍 অক্ষাংশ: ${lat.toFixed(6)}, দ্রাঘিমা: ${lng.toFixed(6)}`;
+  d.classList.add('vis');
+  document.getElementById('f-lat').value=lat.toFixed(6);
+  document.getElementById('f-lng').value=lng.toFixed(6);
+  if(tmpCircle)map.removeLayer(tmpCircle);
+  tmpCircle=L.circle([lat,lng],{
+    radius:10,color:'#f97316',fillColor:'#f97316',fillOpacity:.55,weight:2,
+  }).addTo(map);
+  map.flyTo([lat,lng],18,{duration:1});
+  toast('অবস্থান নির্ধারিত হয়েছে','ok');
+}
+
+function nextCode(){
+  const nums=houses.map(h=>parseInt(h.code.replace('BNB-','')));
+  return 'BNB-'+String((nums.length?Math.max(...nums):0)+1).padStart(4,'0');
+}
+
+function submitReg(){
+  const name =gv('f-name');
+  const phone=gv('f-phone');
+  const lm   =gv('f-lm');
+  const dir  =gv('f-dir');
+  const desc =gv('f-desc');
+  const type =gv('f-type');
+  const ward =gv('f-ward');
+
+  if(!name) {toast('মালিকের নাম দিন','err');return;}
+  if(!phone){toast('মোবাইল নম্বর দিন','err');return;}
+  if(!lm)   {toast('ল্যান্ডমার্ক নির্বাচন করুন','err');return;}
+  if(!dir)  {toast('দিকনির্দেশনা লিখুন','err');return;}
+  if(!type) {toast('বাড়ির ধরন নির্বাচন করুন','err');return;}
+  if(!ward) {toast('ওয়ার্ড নম্বর নির্বাচন করুন','err');return;}
+  if(!loc)  {toast('GPS অবস্থান নির্ধারণ করুন','err');return;}
+
+  const h={
+    code:nextCode(), name, phone, lm, dir, desc, type, ward,
+    lat:loc.lat, lng:loc.lng,
+  };
+  houses.push(h);
+  const m=addPin(h);
+  renderList(houses);
+  updStats();
+  if(tmpCircle){map.removeLayer(tmpCircle);tmpCircle=null;}
+  map.flyTo([h.lat,h.lng],18,{duration:1.2});
+  setTimeout(()=>m.openPopup(),1400);
+  toast(`✅ ${h.code} সফলভাবে নিবন্ধিত!`,'ok');
+  clearForm();
+  swTab('homes');
+}
+
+function gv(id){
+  const el=document.getElementById(id);
+  return el?el.value.trim():'';
+}
+
+function clearForm(){
+  ['f-name','f-phone','f-dir','f-desc','f-lat','f-lng'].forEach(id=>{
+    const e=document.getElementById(id);if(e)e.value='';
+  });
+  ['f-lm','f-type','f-ward'].forEach(id=>{
+    const e=document.getElementById(id);if(e)e.selectedIndex=0;
+  });
+  loc=null;
+  document.getElementById('coords-disp').classList.remove('vis');
+  if(tmpCircle){map.removeLayer(tmpCircle);tmpCircle=null;}
+  document.getElementById('btn-pick').classList.remove('picking');
+  picking=false;
+  document.body.classList.remove('xhair');
+}
+
+// ══════════════════════════════════════════
+//  ALERTS
+// ══════════════════════════════════════════
+const ABADGE={ flood:'ab-flood', road:'ab-road', bridge:'ab-bridge', new:'ab-new', other:'ab-other' };
+
+function renderAlerts(){
+  document.getElementById('a-list').innerHTML=alerts.map(a=>`
+    <div class="a-card">
+      <span class="a-badge ${ABADGE[a.type]||'ab-other'}">${a.badge}</span>
+      <div class="a-desc">${a.desc}</div>
+      <div class="a-time">🕐 ${a.time}</div>
+    </div>
+  `).join('');
+}
+
+function submitReport(){
+  const type=document.getElementById('r-type').value;
+  const desc=document.getElementById('r-desc').value.trim();
+  if(!type){toast('সমস্যার ধরন নির্বাচন করুন','err');return;}
+  if(!desc){toast('বিবরণ লিখুন','err');return;}
+  const TL={flood:'বন্যা',road:'ভাঙা রাস্তা',bridge:'ভাঙা সেতু',other:'অন্যান্য'};
+  alerts.unshift({type,badge:TL[type]||'অন্যান্য',desc,time:'এইমাত্র'});
+  renderAlerts();
+  document.getElementById('r-type').selectedIndex=0;
+  document.getElementById('r-desc').value='';
+  toast('রিপোর্ট পাঠানো হয়েছে','ok');
+}
+
+renderAlerts();
+
+// ══════════════════════════════════════════
+//  PLACE SEARCH (Nominatim)
+// ══════════════════════════════════════════
+let stimer=null;
+const psin=document.getElementById('psearch');
+const psres=document.getElementById('presults');
+
+psin.addEventListener('input',function(){
+  clearTimeout(stimer);
+  const q=this.value.trim();
+  if(q.length<3){psres.style.display='none';return;}
+  stimer=setTimeout(()=>nominatim(q),500);
+});
+
+psin.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){psres.style.display='none';return;}
+  if(e.key==='Enter'){clearTimeout(stimer);nominatim(psin.value.trim());}
+});
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#psearch-wrap'))psres.style.display='none';
+});
+
+function nominatim(q){
+  if(!q||q.length<2)return;
+  // Check local house registry first (code, name, phone)
+  const ql=q.toLowerCase();
+  const local=houses.filter(h=>
+    h.code.toLowerCase().includes(ql)||
+    h.code.replace('BNB-','').includes(ql)||
+    h.name.toLowerCase().includes(ql)||
+    h.phone.includes(q)
+  );
+  if(local.length){
+    psres.innerHTML=local.map(h=>{
+      const c=COLORS[h.type]||'#888';
+      const tl=TLABELS[h.type]||h.type;
+      return `<div class="pr-item" onclick="flyTo('${h.code}');psres.style.display='none'">
+        🏠 <strong style="font-family:'JetBrains Mono',monospace;color:${c}">${h.code}</strong>
+        &nbsp;${h.name}
+        <span style="font-size:10px;color:var(--muted);margin-left:4px">${tl} · ${h.ward}</span>
+      </div>`;
+    }).join('');
+    psres.style.display='block';
+    return;
+  }
+  // Fall through to Nominatim for villages, markets, places.
+  // viewbox biases results toward the greater Sylhet area so small local
+  // villages/bazaars rank first; bounded=0 still allows nationwide matches.
+  const VIEWBOX='90.9,25.3,92.6,23.9'; // lon,lat,lon,lat around Sylhet division
+  const url='https://nominatim.openstreetmap.org/search?format=jsonv2'
+    +`&q=${encodeURIComponent(q)}`
+    +'&countrycodes=bd&limit=10&addressdetails=1&dedupe=1'
+    +`&viewbox=${VIEWBOX}&bounded=0`;
+  psres.innerHTML='<div class="pr-item" style="color:var(--muted)">খোঁজা হচ্ছে…</div>';
+  psres.style.display='block';
+  fetch(url,{headers:{'Accept-Language':'bn,en'}})
+    .then(r=>r.json())
+    .then(data=>{
+      if(!data.length){
+        psres.innerHTML='<div class="pr-item" style="color:var(--muted)">কোনো ফলাফল পাওয়া যায়নি</div>';
+        psres.style.display='block';return;
+      }
+      psres.innerHTML=data.map(it=>{
+        const ic=placeIcon(it);
+        const a=it.address||{};
+        const main=it.name||(it.display_name||'').split(',')[0];
+        const ctx=[a.village,a.suburb,a.town,a.city_district,a.county,a.state_district,a.state]
+                  .filter(Boolean).slice(0,2).join(', ');
+        const kind=(it.type||it.category||'').replace(/_/g,' ');
+        return `<div class="pr-item" onclick="flyPlace(${it.lat},${it.lon},'${escQ(main)}')">
+          <div>${ic} <strong>${main}</strong>
+            <span style="font-size:10px;color:var(--muted)">${kind}</span></div>
+          ${ctx?`<div style="font-size:11px;color:var(--muted);margin-top:1px">${ctx}</div>`:''}
+        </div>`;
+      }).join('');
+      psres.style.display='block';
+    }).catch(()=>{
+      psres.innerHTML='<div class="pr-item" style="color:var(--muted)">খুঁজতে সমস্যা হয়েছে</div>';
+      psres.style.display='block';
+    });
+}
+
+// Pick an emoji for the place type/category returned by Nominatim
+function placeIcon(it){
+  const t=(it.type||'')+' '+(it.category||'')+' '+(it.class||'');
+  if(/market|mall|shop|retail|bazaar|commercial/.test(t)) return '🏪';
+  if(/village|hamlet|isolated|farm/.test(t))               return '🏘️';
+  if(/town|city|municipality/.test(t))                     return '🏙️';
+  if(/school|college|university/.test(t))                  return '🏫';
+  if(/place_of_worship|mosque/.test(t))                    return '🕌';
+  if(/water|river|pond|lake/.test(t))                      return '💧';
+  if(/road|highway|street/.test(t))                        return '🛣️';
+  return '📍';
+}
+function escQ(s){return (s||'').replace(/'/g,"\\'").replace(/"/g,'&quot;');}
+
+function flyPlace(lat,lon,name){
+  const la=parseFloat(lat), ln=parseFloat(lon);
+  psin.value=name||'';
+  psres.style.display='none';
+  // Selecting a place auto-pins it AND pre-fills the নিবন্ধন form
+  setLoc(la,ln);                                   // drops orange pin + fills lat/lng
+  document.body.classList.remove('sb-hidden');     // make sure sidebar is visible
+  document.getElementById('sidebar').classList.add('open');
+  swTab('register');
+  // seed the description field with the selected place name
+  const desc=document.getElementById('f-desc');
+  if(name && !desc.value.trim()) desc.value=name;
+  reverseGeocode(la,ln);                            // refine address detail
+  toast('📍 "'+(name||'নির্বাচিত স্থান')+'" নিবন্ধন ফর্মে যুক্ত হয়েছে','ok');
+}
+
+// ══════════════════════════════════════════
+//  TABS
+// ══════════════════════════════════════════
+function swTab(t){
+  ['homes','register','alerts'].forEach(id=>{
+    document.getElementById('tbtn-'+id).classList.toggle('on',id===t);
+    document.getElementById('tab-'+id).classList.toggle('on',id===t);
+  });
+}
+
+// ══════════════════════════════════════════
+//  SIDEBAR OPEN / CLOSE (desktop + mobile)
+// ══════════════════════════════════════════
+function collapseSB(){
+  document.body.classList.add('sb-hidden');
+  document.getElementById('sidebar').classList.remove('open');
+  setTimeout(()=>map.invalidateSize(),320); // let the map reclaim the space
+}
+function openSB(){
+  document.body.classList.remove('sb-hidden');
+  document.getElementById('sidebar').classList.add('open');
+  setTimeout(()=>map.invalidateSize(),320);
+}
+function toggleSB(){
+  const hidden=document.body.classList.contains('sb-hidden');
+  const openOnMobile=document.getElementById('sidebar').classList.contains('open');
+  if(hidden||!openOnMobile)openSB(); else collapseSB();
+}
+
+// ══════════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════════
+function toast(msg,type='inf'){
+  const c=document.getElementById('toasts');
+  const d=document.createElement('div');
+  d.className=`toast t-${type}`;
+  d.textContent=msg;
+  c.appendChild(d);
+  setTimeout(()=>d.remove(),3500);
+}
+</script>
+</body>
+</html>
